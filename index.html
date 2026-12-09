@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Kita</title>
+<meta name="claude:search" content="Ruang obrolan privat untuk pasangan jarak jauh. Kirim pesan, balas, hapus, kirim foto, lihat status online dan hitung hari bersama. Tampilan gelap berwarna plum dan rose.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#140f1f;--tx:#f3e9ee;--mu:#ffffff99;--ac:#f0b4c4;--ink:#2a1020;--gl:#ffffff12;--ln:#ffffff1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}html,body{height:100%;margin:0}
+body{background:radial-gradient(900px 600px at 10% -10%,#4a2a5e,transparent 60%),radial-gradient(800px 500px at 100% 100%,#6b2b45,transparent 55%),var(--bg);color:var(--tx);font:16px system-ui,sans-serif}
+#app{height:100%;max-width:640px;margin:auto;display:flex;flex-direction:column;padding:12px;gap:8px}
+.g{background:var(--gl);border:1px solid var(--ln);border-radius:18px;backdrop-filter:blur(12px)}
+h1{font:600 26px Fraunces,Georgia,serif;margin:0}
+header{padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
+.sub{color:var(--mu);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff4;margin-right:6px}.dot.on{background:#6ee7b7}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px 2px}
+.m{max-width:82%;padding:8px 13px;border-radius:16px;overflow-wrap:anywhere}.m.me{align-self:flex-end;background:var(--ac);color:var(--ink)}.m.o{align-self:flex-start}
+.m img{max-width:100%;max-height:260px;border-radius:12px;display:block;margin-bottom:4px}
+.q{font-size:12px;opacity:.65;border-left:2px solid currentColor;padding-left:7px;margin-bottom:3px}
+.meta{font-size:11px;opacity:.65;display:flex;gap:8px;justify-content:flex-end;margin-top:2px}
+.meta button{all:unset;cursor:pointer;text-decoration:underline}
+.row{display:flex;gap:8px}input[type=text],input[type=date]{flex:1;min-width:0;background:var(--gl);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;color:var(--tx);font:inherit}
+.b{background:var(--ac);color:var(--ink);border:0;border-radius:99px;padding:0 20px;font:600 15px system-ui;cursor:pointer}
+.ic{width:42px;height:42px;border-radius:50%;background:var(--gl);border:1px solid var(--ln);cursor:pointer;font-size:18px;display:grid;place-items:center;color:var(--tx)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#rp{padding:6px 12px;font-size:13px;display:none;justify-content:space-between}
+.c{text-align:center;padding:40px 16px;color:var(--mu)}
+</style></head><body><div id="app"><p class="c">Membuka ruang kalian…</p></div>
+<script>
+(async()=>{
+const $=s=>document.querySelector(s),app=$('#app');
+const [db,user,room,assets]=await Promise.all(['db','user','room','assets'].map(n=>claude.use(n)));
+if(!db||!user){app.innerHTML='<p class="c">Masuk ke akun Claude dulu, lalu buka ulang halaman ini.</p>';return}
+const me=await user.me(),myId=me.id;
+let msgs=[],other=null,online=false,reply=null,since=null,urls={},done=new Set();
+const msgC=db.collection('messages'),metaD=db.doc('meta/couple');
+app.innerHTML=`<header class="g"><div><h1 id="pn">Kita</h1><div class="sub"><span id="st"><span class="dot"></span>Offline</span> · <span id="dy"></span></div></div><div class="row"><input type="date" id="sd" title="Tanggal jadian" style="padding:6px;width:140px"></div></header>
+<div id="list"></div><div id="rp" class="g"><span id="rt"></span><button class="ic" style="width:26px;height:26px;font-size:12px" id="rx" aria-label="Batal">✕</button></div>
+<div class="row" id="em"></div>
+<form class="row" id="f"><label class="ic" id="pl" aria-label="Kirim foto">📷<input type="file" accept="image/*" hidden id="fi"></label><input type="text" id="tx" placeholder="Tulis pesan…" autocomplete="off"><button class="b">Kirim</button></form>`;
+if(!assets)$('#pl').style.display='none';
+$('#em').innerHTML=['❤️','😘','🥺','😂','🫶','🌙'].map(e=>`<button class="ic" type="button">${e}</button>`).join('');
+$('#em').onclick=e=>{if(e.target.tagName==='BUTTON')send({text:e.target.textContent})};
+const hm=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+function days(){$('#dy').textContent=since?Math.max(0,Math.floor((Date.now()-new Date(since+'T00:00:00'))/864e5))+' hari bersama':'Atur tanggal jadian'}
+metaD.onSnapshot(s=>{since=s.exists?s.data().since:null;$('#sd').value=since||'';days()});
+$('#sd').onchange=e=>metaD.set({since:e.target.value});
+async function names(){const ids=[...new Set(msgs.map(m=>m.from))].filter(i=>i!==myId);if(!ids.length)return;
+ const p=await user.profiles(ids);other=p[ids[0]]?.name||'Pasangan';$('#pn').textContent=other}
+function render(){
+ const L=$('#list'),bottom=L.scrollHeight-L.scrollTop-L.clientHeight<80;L.textContent='';
+ if(!msgs.length){L.innerHTML='<p class="c">Belum ada pesan. Sapa dia lebih dulu.</p>'}
+ for(const m of msgs){
+  const d=document.createElement('div'),mine=m.from===myId;d.className='m '+(mine?'me':'o');
+  const q=msgs.find(x=>x.id===m.reply);
+  if(q){const e=document.createElement('div');e.className='q';e.textContent=q.del?'Pesan dihapus':(q.text||'Foto');d.append(e)}
+  if(m.del){const i=document.createElement('i');i.textContent='Pesan dihapus';d.append(i)}
+  else{
+   if(m.img){const im=document.createElement('img');im.src=m.img;im.alt='Foto';d.append(im)}
+   if(m.text){const p=document.createElement('div');p.textContent=m.text;d.append(p)}}
+  const mt=document.createElement('div');mt.className='meta';
+  if(!m.del){const r=document.createElement('button');r.textContent='Balas';r.onclick=()=>{reply=m;$('#rp').style.display='flex';$('#rt').textContent='Membalas: '+(m.text||'Foto');$('#tx').focus()};mt.append(r);
+   if(mine){const x=document.createElement('button');x.textContent='Hapus';x.onclick=()=>msgC.doc(m.id).update({del:true,text:'',img:null});mt.append(x)}}
+  const t=document.createElement('span');t.textContent=hm(m.ts)+(mine&&!m.del?(m.read?' ✓✓':' ✓'):'');mt.append(t);d.append(mt);L.append(d);
+  if(!mine&&!m.read&&!done.has(m.id)&&document.visibilityState==='visible'){done.add(m.id);msgC.doc(m.id).update({read:Date.now()}).catch(()=>done.delete(m.id))}}
+ if(bottom||L.dataset.f!=='1'){L.scrollTop=L.scrollHeight;L.dataset.f='1'}}
+msgC.onSnapshot(s=>{msgs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.ts-b.ts);render();names()},()=>{$('#list').innerHTML='<p class="c">Gagal memuat pesan. Kamu mungkin belum diberi akses tulis oleh pemilik halaman.</p>'});
+document.addEventListener('visibilitychange',render);
+$('#rx').onclick=()=>{reply=null;$('#rp').style.display='none'};
+async function send(o){
+ const id=crypto.randomUUID();
+ try{await msgC.doc(id).set({from:myId,text:o.text||'',img:o.img||null,reply:reply?.id||null,ts:Date.now(),read:null,del:false})}catch(e){alert('Pesan gagal terkirim. Cek akses tulismu.');return}
+ reply=null;$('#rp').style.display='none'}
+$('#f').onsubmit=e=>{e.preventDefault();const t=$('#tx').value.trim();if(t){$('#tx').value='';send({text:t})}};
+$('#fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await assets.upload(f);send({img:r.url})}catch(x){alert('Foto gagal diunggah.')}e.target.value=''};
+if(room){room.presence({uid:myId});room.onPeers(c=>{online=c.peers.some(p=>p.presence.uid&&p.presence.uid!==myId);$('#st').innerHTML=`<span class="dot ${online?'on':''}"></span>${online?'Online':'Offline'}`})}
+})();
+</script></body></html>
